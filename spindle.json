@@ -1,0 +1,13 @@
+{
+  "version": "1.0.0",
+  "name": "VN Mode",
+  "identifier": "vn_mode",
+  "author": "isiggy",
+  "github": "https://github.com/isiggy/Lumiverse-VNmode",
+  "homepage": "https://github.com/isiggy/Lumiverse-VNmode",
+  "description": "Chat layouts that keep the middle of the screen free for your character's Live2D or Spine model: a visual novel text window at the bottom, or messages on the left and right. With blur and frosted glass.",
+  "permissions": [],
+  "entry_backend": "dist/backend.js",
+  "entry_frontend": "dist/frontend.js",
+  "minimum_lumiverse_version": "1.0.6"
+}
