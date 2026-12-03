@@ -10,7 +10,7 @@ A [Lumiverse](https://github.com/prolix-oc/Lumiverse) extension with chat layout
   - **Latest** jumps back to the newest message, and the list button opens the whole chat as Lumiverse shows it (**Back to the story** returns to the window).
   - Messages are drawn by Lumiverse's own message renderer, so formatting, quote colors, your theme and font settings all carry over.
   - Settings: width and height (in % of the chat area and the screen, like the normal chat width), paragraphs per page, split at paragraphs or every line, text size, show or skip your own messages, tap to turn the page.
-- **Left and right bubbles**: the normal chat, with the characters' messages in narrow bubbles on one side and yours on the other, so the middle stays clear. Bubble width, which side the characters get, and the width of the message input are all adjustable.
+- **Left and right bubbles**: the normal chat, with the characters' messages in narrow bubbles on one side and yours on the other, so the middle stays clear. Bubble width, which side the characters get, and the width of the message input are all adjustable. Narrow bubbles get Lumiverse's compact card header (the message buttons in their own row above the name and date) in both the Minimal and Bubble message styles.
 - **Normal**: Lumiverse's own chat, untouched.
 
 A button in the chat's menu bar switches between the three, and so do the command palette entries *VN Mode: Switch Layout*, *Visual Novel Window*, *Left and Right Bubbles* and *Normal Chat*.
@@ -21,7 +21,7 @@ The VN window, the bubbles and (optionally) the message input can be **Clear** (
 
 ## Phones and tablets
 
-The extension follows the screen's orientation. Portrait screens have their own window width and height and bubble width (by default the window takes the whole width there), and you can pick a different layout for portrait screens, for example bubbles when the phone is upright and the VN window when it's sideways. On short landscape screens the window gets tighter so more of the model shows. Swipe left or right on the window to turn pages.
+The extension follows the screen's orientation. Portrait screens have their own window width and height and bubble width (by default the window takes the whole width there), and you can pick a different layout for portrait screens, for example bubbles when the phone is upright and the VN window when it's sideways. On short landscape screens the window gets tighter so more of the model shows. Widths never go below what the text and buttons need: bubbles stay at least 260px wide and the VN window 360px (or the whole chat area on a smaller screen). Swipe left or right on the window to turn pages.
 
 ## Install
 

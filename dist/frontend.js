@@ -178,7 +178,9 @@ var INNER = `${VIEW} [data-lumiverse-surface="chat-column-inner"]`;
 var LIST = `${VIEW} [data-component="MessageList"]`;
 var INPUT = `${VIEW} [data-component="InputArea"]`;
 var CARD = `${LIST} :is([data-component="MinimalMessage"], [data-component="BubbleMessage"])`;
-var VN_WIDTH = "min(calc(var(--vnm-w) * 1cqw), calc(100cqw - 24px))";
+var MINIMAL = `${LIST} [data-component="MinimalMessage"]`;
+var BUBBLE = `${LIST} [data-component="BubbleMessage"]`;
+var VN_WIDTH = "min(max(calc(var(--vnm-w) * 1cqw), 360px), calc(100cqw - 24px))";
 var GLASS = [
   "html.vnm-vn .vnm-panel",
   "html.vnm-vn .vnm-logbar-btn",
@@ -237,7 +239,7 @@ html:not(.vnm-vn) .vnm-window { display: none; }
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  width: min(calc(var(--vnm-w) * 1cqw), 100%);
+  width: min(max(calc(var(--vnm-w) * 1cqw), 360px), 100%);
   height: max(calc(var(--vnm-h) * 1dvh), 8.5em);
   max-height: calc(100dvh - var(--lcs-input-safe-zone, 120px) - 72px);
   padding: 16px 18px 6px;
@@ -266,6 +268,8 @@ html:not(.vnm-vn) .vnm-window { display: none; }
   border: 1px solid color-mix(in srgb, var(--lumiverse-primary, #8c78f0) 60%, transparent);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
 }
+/* Leave the swipe arrows their room on the same edge. */
+.vnm-panel:has(.vnm-swipes:not(:empty)) .vnm-nameplate { max-width: calc(100% - 160px); }
 .vnm-nameplate-user { background: color-mix(in srgb, #ffa53c 30%, var(--vnm-tint)); border-color: color-mix(in srgb, #ffa53c 55%, transparent); }
 .vnm-nameplate[hidden] { display: none; }
 /* The swipe arrows sit on the top edge like the name plate, so they never cover text. */
@@ -346,7 +350,7 @@ html.vnm-tap .vnm-text { cursor: pointer; }
 /* Short screens (a phone held sideways): a tighter window, so more of the model shows. */
 @media (max-height: 520px) {
   .vnm-window { margin-bottom: 8px; }
-  .vnm-panel { height: max(calc(var(--vnm-h) * 1dvh), 6em); padding: 12px 14px 2px; }
+  .vnm-panel { height: max(calc(var(--vnm-h) * 1dvh), 7em); padding: 12px 14px 2px; }
   .vnm-nameplate { padding: 2px 12px; }
   .vnm-text [data-component="MessageContent"], .vnm-plain { line-height: 1.55; }
   .vnm-controls { padding-top: 0; }
@@ -354,21 +358,57 @@ html.vnm-tap .vnm-text { cursor: pointer; }
 }
 
 /* ── Bubbles ── */
-html.vnm-bubbles ${CARD} { width: min(calc(var(--vnm-bw) * 1cqw), 100%); max-width: 100%; box-sizing: border-box; }
+/* Never narrower than 260px (or the whole chat area, if that's less): a percentage of a phone's width squeezes the name and the text into a sliver. */
+html.vnm-bubbles ${CARD} { width: min(max(calc(var(--vnm-bw) * 1cqw), 260px), 100%); max-width: 100%; box-sizing: border-box; }
 html.vnm-bubbles:not(.vnm-char-right) ${LIST} [data-part="user"],
 html.vnm-bubbles.vnm-char-right ${LIST} :is([data-part="character"], [data-part="streaming"]) { margin-left: auto; }
-/* Narrow cards: the message actions leave the text's row, as on Lumiverse's own small screens. */
-html.vnm-bubbles ${LIST} [data-component="MinimalMessage"] > [class*="_bubble_"] { max-width: 100%; }
-html.vnm-bubbles ${LIST} [data-component="MinimalMessage"] > [class*="_actionsWrap_"] {
-  position: absolute; top: 6px; right: 6px; z-index: 3;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--vnm-tint) 85%, transparent);
+/*
+ * Bubbles are narrow even on a wide screen, where Lumiverse lays its cards out
+ * for a wide one: the name, the date pill and the message actions then share
+ * one cramped row. So each card is a size container, and a narrow card gets
+ * Lumiverse's own small-screen card layout (the actions in a strip above the
+ * header, the header stacked), decided by the card's width instead of the
+ * screen's. Below 769px Lumiverse already uses that layout for every card.
+ * A container query can't style the card itself, so the room for the actions
+ * is space on what's inside it.
+ */
+html.vnm-bubbles ${CARD} { container: vnm-card / inline-size; }
+html.vnm-bubbles ${MINIMAL} > [class*="_bubble_"] { max-width: 100%; }
+@media (min-width: 769px) {
+  @container vnm-card (max-width: 640px) {
+    /* Minimal style */
+    html.vnm-bubbles ${MINIMAL} > :is([class*="_avatar_"], [class*="_bubble_"]) { margin-top: 28px; }
+    html.vnm-bubbles ${MINIMAL} > [class*="_avatar_"] { width: 38px; height: 38px; }
+    html.vnm-bubbles ${MINIMAL} > [class*="_bubble_"] > [class*="_header_"] { flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 6px; }
+    html.vnm-bubbles ${MINIMAL} > [class*="_bubble_"] > [class*="_header_"] > [class*="_name_"] { font-size: calc(13px * var(--lumiverse-font-scale, 1)); }
+    html.vnm-bubbles ${MINIMAL} > [class*="_actionsWrap_"] { position: absolute; top: 6px; right: 6px; z-index: 3; }
+    html.vnm-bubbles ${MINIMAL}[data-part="user"] > [class*="_actionsWrap_"] { right: auto; left: 6px; }
+
+    /* Bubble style */
+    html.vnm-bubbles ${BUBBLE} > [class*="_bubble_"] > [class*="_header_"] { padding: 46px 12px 0; gap: 8px; }
+    html.vnm-bubbles ${BUBBLE} [class*="_header_"] > [class*="_headerLeft_"] { align-items: flex-start; max-width: 100%; }
+    html.vnm-bubbles ${BUBBLE} [class*="_headerLeft_"] > [class*="_avatar_"] { width: 40px; height: 40px; border-radius: 10px; }
+    html.vnm-bubbles ${BUBBLE} [class*="_metaWrap_"] > [class*="_name_"] { font-size: calc(18px * var(--lumiverse-font-scale, 1)); }
+    html.vnm-bubbles ${BUBBLE} [class*="_metaWrap_"] > [class*="_metaPill_"] { margin-top: 10px; }
+    html.vnm-bubbles ${BUBBLE} > [class*="_bubble_"] > [class*="_content_"] { padding: 10px 12px 14px; }
+    html.vnm-bubbles ${BUBBLE} > [class*="_actionsPill_"] { top: 8px; right: 12px; left: auto; }
+    html.vnm-bubbles ${BUBBLE}[data-part="user"]:not([class*="_userLeft_"]) > [class*="_actionsPill_"] { left: 12px; right: auto; }
+  }
+  @container vnm-card (max-width: 420px) {
+    html.vnm-bubbles ${MINIMAL} > [class*="_avatar_"] { width: 34px; height: 34px; }
+    html.vnm-bubbles ${MINIMAL} > [class*="_bubble_"] > [class*="_header_"] > [class*="_name_"] { font-size: calc(14px * var(--lumiverse-font-scale, 1)); }
+    html.vnm-bubbles ${BUBBLE} > [class*="_bubble_"] > [class*="_header_"] { padding: 40px 10px 0; gap: 6px; }
+    html.vnm-bubbles ${BUBBLE} [class*="_header_"] > [class*="_headerLeft_"] { gap: 8px; }
+    html.vnm-bubbles ${BUBBLE} [class*="_headerLeft_"] > [class*="_avatar_"] { width: 36px; height: 36px; border-radius: 8px; }
+    html.vnm-bubbles ${BUBBLE} [class*="_metaWrap_"] > [class*="_name_"] { font-size: calc(16px * var(--lumiverse-font-scale, 1)); }
+    html.vnm-bubbles ${BUBBLE} [class*="_metaWrap_"] > [class*="_metaPill_"] { margin-top: 9px; padding: 3px 8px; }
+    html.vnm-bubbles ${BUBBLE} > [class*="_bubble_"] > [class*="_content_"] { padding: 8px 10px 12px; }
+    html.vnm-bubbles ${BUBBLE} > [class*="_actionsPill_"] { top: 6px; right: 10px; }
+    html.vnm-bubbles ${BUBBLE}[data-part="user"]:not([class*="_userLeft_"]) > [class*="_actionsPill_"] { left: 10px; right: auto; }
+  }
 }
-html.vnm-bubbles ${LIST} [data-component="MinimalMessage"][data-part="user"] > [class*="_actionsWrap_"] { right: auto; left: 6px; }
-@media (hover: none) {
-  html.vnm-bubbles ${LIST} [data-component="MinimalMessage"] { padding-top: 38px; }
-}
-html.vnm-bubbles ${INPUT} { left: 0 !important; right: 0 !important; margin: 0 auto !important; width: min(calc(var(--vnm-iw) * 1cqw), calc(100cqw - 24px)) !important; box-sizing: border-box; }
+/* The input keeps room for its buttons on one row and its placeholder on one line. */
+html.vnm-bubbles ${INPUT} { left: 0 !important; right: 0 !important; margin: 0 auto !important; width: min(max(calc(var(--vnm-iw) * 1cqw), 480px), calc(100cqw - 24px)) !important; box-sizing: border-box; }
 `;
 
 // src/frontend/ui.ts
@@ -507,6 +547,8 @@ function help(text) {
 }
 function segmented(label, options, value, onChange) {
   const group = el("div", "vnm-segmented");
+  if (options.length >= 3 && options.map((option) => option.label).join("").length > 24)
+    group.classList.add("vnm-segmented-wide");
   group.setAttribute("role", "radiogroup");
   group.setAttribute("aria-label", label);
   for (const option of options) {
@@ -749,14 +791,20 @@ var UI_CSS = `
 .vnm-root input.vnm-range::-moz-range-track { background: var(--lumiverse-border); }
 .vnm-root input.vnm-range::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--lumiverse-primary, var(--lumiverse-accent)); }
 @media (pointer: fine) { .vnm-root input.vnm-range::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -6px; } .vnm-root input.vnm-range::-moz-range-thumb { width: 16px; height: 16px; } }
-.vnm-segmented { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: var(--lumiverse-radius); border: 1px solid var(--lumiverse-border); background: var(--lumiverse-fill); max-width: 100%; }
-.vnm-segment { flex: 1 1 auto; padding: 3px 10px; border: none; border-radius: calc(var(--lumiverse-radius) - 2px); background: transparent; color: var(--lumiverse-text-muted); font: inherit; cursor: pointer; white-space: nowrap; }
+/* Equal segments filling the row, so a narrow drawer never wraps them unevenly. */
+.vnm-segmented { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; width: 100%; box-sizing: border-box; padding: 2px; border-radius: var(--lumiverse-radius); border: 1px solid var(--lumiverse-border); background: var(--lumiverse-fill); }
+.vnm-segment { min-width: 0; padding: 4px 6px; border: none; border-radius: calc(var(--lumiverse-radius) - 2px); background: transparent; color: var(--lumiverse-text-muted); font: inherit; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vnm-field:has(.vnm-segmented-wide) { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .vnm-segment:hover { color: var(--lumiverse-text); }
 .vnm-segment[aria-checked="true"] { background: color-mix(in srgb, var(--lumiverse-primary, var(--lumiverse-accent)) 26%, transparent); color: var(--lumiverse-text); box-shadow: inset 0 0 0 1px var(--lumiverse-primary, var(--lumiverse-accent)); }
 .vnm-segment:focus-visible { outline: 2px solid var(--lumiverse-primary, var(--lumiverse-accent)); outline-offset: 1px; }
 .vnm-subhead { margin: 12px 0 2px; color: var(--lumiverse-text-dim); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
 .vnm-status { margin: 8px 0 2px; padding: 6px 8px; border-radius: var(--lumiverse-radius); background: var(--lumiverse-fill); color: var(--lumiverse-text-muted); font-size: 12px; }
 .vnm-disabled { opacity: 0.45; pointer-events: none; }
+@container (max-width: 440px) {
+  /* Four choices in two rows of two. */
+  .vnm-segmented:has(> :nth-child(4)) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @container (max-width: 340px) {
   .vnm-field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }

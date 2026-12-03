@@ -8,7 +8,8 @@
 //     Paragraphs per page and Split at; a page too long for the window scrolls;
 //     the log shows the chat's own list
 //   - bubbles: the characters' messages on one side, yours on the other, with
-//     the set width; Characters: Right swaps them
+//     the set width; Characters: Right swaps them; in both of Lumiverse's
+//     message styles, nothing in a narrow bubble's header is squeezed
 //   - glass: Clear / Blur / Frosted and Opacity reach the window
 //   - portrait and phone screens (portrait and landscape)
 //   - settings survive a reload
@@ -55,17 +56,28 @@ async function newPage(options = { viewport: { width: 1440, height: 900 }, devic
 }
 
 async function login(page) {
-  await page.goto(BASE);
-  await page.waitForTimeout(3000);
-  await page.fill('input[type="text"]', process.env.LUMI_USER);
-  await page.fill('input[type="password"]', process.env.LUMI_PASS);
-  await page.click('button[type="submit"]');
-  await page.waitForTimeout(4000);
+  // The form can re-render (and empty itself) while the app boots, and sign-in
+  // is rate limited, so check that it worked and try again if not.
+  for (let attempt = 1; ; attempt++) {
+    await page.goto(BASE);
+    await page.waitForTimeout(3000);
+    await page.fill('input[type="text"]', process.env.LUMI_USER);
+    await page.fill('input[type="password"]', process.env.LUMI_PASS);
+    await page.click('button[type="submit"]');
+    const signedIn = await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 8000 }).then(() => true, () => false);
+    if (signedIn) break;
+    if (attempt === 3) throw new Error('couldn’t sign in');
+    await page.waitForTimeout(5000 * attempt);
+  }
+  await page.waitForTimeout(2000);
 }
 
 async function openChat(page) {
   await page.goto(CHAT);
-  await page.waitForSelector('[data-component="MessageList"] [data-message-id]', { timeout: 30000 });
+  await page.waitForSelector('[data-component="MessageList"] [data-message-id]', { state: 'attached', timeout: 30000 }).catch(async (error) => {
+    await shot(page, 'failed-to-open-chat');
+    throw new Error(`the chat didn't open (${page.url()}): ${error.message.split('\n')[0]}`);
+  });
   await page.waitForTimeout(2500);
 }
 
@@ -169,6 +181,48 @@ const chatMessages = (page) =>
 
 const clickWindow = (page, label) => page.click(`.vnm-wbtn[aria-label="${label}"]`).then(() => page.waitForTimeout(500));
 
+// ── Message cards ───────────────────────────────────────────────────────────
+
+/** Lumiverse's message style ("minimal" or "bubble"), through its settings API; the page reloads to pick it up. */
+async function displayMode(page, mode) {
+  const url = `${BASE}/api/v1/settings/chatDisplayMode`;
+  const before = await page.request.get(url).then((response) => (response.ok() ? response.json() : null)).catch(() => null);
+  if (mode) {
+    await page.request.put(url, { data: { value: mode }, headers: { Origin: BASE } });
+    await page.reload();
+    await page.waitForSelector('[data-component="MessageList"] [data-message-id]', { state: 'attached', timeout: 30000 });
+    await page.waitForTimeout(2000);
+  }
+  return before?.value ?? 'minimal';
+}
+
+/** On the cards in view: the message actions over the name, date pill or avatar, a cut-off name, a date pill on two lines. */
+const headerCrowding = (page) =>
+  page.evaluate(() => {
+    const problems = [];
+    let cards = 0;
+    const hit = (a, b) => a && b && a.width && b.width && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    for (const card of document.querySelectorAll('[data-component="MessageList"] :is([data-component="MinimalMessage"], [data-component="BubbleMessage"])')) {
+      const r = card.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > innerHeight) continue;
+      cards++;
+      const rect = (selector) => card.querySelector(selector)?.getBoundingClientRect();
+      const actions = rect('[class*="_actionsWrap_"], [class*="_actionsPill_"]');
+      const name = card.querySelector('[class*="_name"]');
+      for (const [label, part] of [['name', name?.getBoundingClientRect()], ['date', rect('[class*="_metaPill_"]')], ['avatar', rect('[class*="_avatar_"]')]]) {
+        if (hit(actions, part)) problems.push(`actions over the ${label} (${card.dataset.part})`);
+      }
+      if (name && name.scrollWidth > name.clientWidth + 1) problems.push(`name cut off (${card.dataset.part})`);
+      const segments = [...card.querySelectorAll('[class*="_metaPill_"] > [class*="_metaSegment_"]')].map((segment) => Math.round(segment.getBoundingClientRect().top));
+      if (new Set(segments).size > 1) problems.push(`date pill on two lines (${card.dataset.part})`);
+    }
+    return { cards, problems };
+  });
+
+/** Choices in the settings tab whose label doesn't fit. */
+const clippedChoices = (page) =>
+  page.evaluate(() => [...document.querySelectorAll('.vnm-root .vnm-segment')].filter((button) => button.scrollWidth > button.clientWidth + 1).map((button) => button.textContent));
+
 // ── Live2D ───────────────────────────────────────────────────────────────────
 
 async function setLive2DBackground(page, on) {
@@ -224,6 +278,8 @@ try {
   await choose(page, 'Glass style', 'Frosted');
   await setSlider(page, 'Opacity', 55);
   await setCheckbox(page, 'Show your messages', true);
+  const clippedHere = await clippedChoices(page);
+  check(clippedHere.length === 0, `every choice in the settings tab fits its button (${clippedHere.join(', ') || 'all fit'})`);
   await closeDrawer(page);
 
   // ── Visual novel window ──
@@ -369,9 +425,19 @@ try {
   await closeDrawer(page);
   await page.waitForTimeout(800); // the settings save is debounced
 
+  // Both of Lumiverse's message styles: a narrow bubble gets the small-screen card layout.
+  const startingMode = await displayMode(page);
+  for (const mode of ['minimal', 'bubble']) {
+    await displayMode(page, mode);
+    const crowding = await headerCrowding(page);
+    check(crowding.cards > 0 && crowding.problems.length === 0, `${mode} style: nothing in a bubble’s header is squeezed (${crowding.problems.join('; ') || `${crowding.cards} cards`})`);
+    if (mode === 'bubble') await shot(page, '6b-bubbles-bubble-style');
+  }
+  await displayMode(page, startingMode);
+
   // ── Reload ──
   await page.reload();
-  await page.waitForSelector('[data-component="MessageList"] [data-message-id]', { timeout: 30000 });
+  await page.waitForSelector('[data-component="MessageList"] [data-message-id]', { state: 'attached', timeout: 30000 });
   await page.waitForTimeout(2500);
   check(await page.evaluate(() => document.documentElement.classList.contains('vnm-bubbles')), 'the layout survives a reload');
   await page.click('.vnm-bar-button'); // → normal
@@ -407,7 +473,7 @@ try {
     const writer = await newPage();
     await login(writer);
     await writer.goto(STREAM_CHAT);
-    await writer.waitForSelector('[data-component="MessageList"] [data-message-id]', { timeout: 30000 });
+    await writer.waitForSelector('[data-component="MessageList"] [data-message-id]', { state: 'attached', timeout: 30000 });
     await writer.waitForTimeout(2000);
     const input = writer.locator('[data-component="InputArea"] textarea');
     await input.fill('"Do you think the house is still standing?"');
@@ -473,6 +539,13 @@ try {
       await phone.waitForTimeout(500);
     }
     await shot(phone, screen.name);
+    if (screen.name === '12-phone-portrait') {
+      await openTab(phone);
+      await phone.evaluate(() => document.querySelectorAll('.vnm-root details.vnm-section').forEach((section) => { section.open = true; }));
+      const clipped = await clippedChoices(phone);
+      check(clipped.length === 0, `${screen.name}: every choice in the settings tab fits its button (${clipped.join(', ') || 'all fit'})`);
+      await shot(phone, '12b-phone-settings');
+    }
     await phone.context().close();
   }
 } catch (error) {
