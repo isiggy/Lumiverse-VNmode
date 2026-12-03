@@ -200,6 +200,8 @@ function segmented<T extends string>(
   onChange: (value: T) => void,
 ): HTMLDivElement {
   const group = el('div', 'vnm-segmented');
+  // Several long choices take the drawer's whole width, under their label.
+  if (options.length >= 3 && options.map((option) => option.label).join('').length > 24) group.classList.add('vnm-segmented-wide');
   group.setAttribute('role', 'radiogroup');
   group.setAttribute('aria-label', label);
   for (const option of options) {
@@ -526,14 +528,20 @@ export const UI_CSS = `
 .vnm-root input.vnm-range::-moz-range-track { background: var(--lumiverse-border); }
 .vnm-root input.vnm-range::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--lumiverse-primary, var(--lumiverse-accent)); }
 @media (pointer: fine) { .vnm-root input.vnm-range::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -6px; } .vnm-root input.vnm-range::-moz-range-thumb { width: 16px; height: 16px; } }
-.vnm-segmented { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: var(--lumiverse-radius); border: 1px solid var(--lumiverse-border); background: var(--lumiverse-fill); max-width: 100%; }
-.vnm-segment { flex: 1 1 auto; padding: 3px 10px; border: none; border-radius: calc(var(--lumiverse-radius) - 2px); background: transparent; color: var(--lumiverse-text-muted); font: inherit; cursor: pointer; white-space: nowrap; }
+/* Equal segments filling the row, so a narrow drawer never wraps them unevenly. */
+.vnm-segmented { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; width: 100%; box-sizing: border-box; padding: 2px; border-radius: var(--lumiverse-radius); border: 1px solid var(--lumiverse-border); background: var(--lumiverse-fill); }
+.vnm-segment { min-width: 0; padding: 4px 6px; border: none; border-radius: calc(var(--lumiverse-radius) - 2px); background: transparent; color: var(--lumiverse-text-muted); font: inherit; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vnm-field:has(.vnm-segmented-wide) { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .vnm-segment:hover { color: var(--lumiverse-text); }
 .vnm-segment[aria-checked="true"] { background: color-mix(in srgb, var(--lumiverse-primary, var(--lumiverse-accent)) 26%, transparent); color: var(--lumiverse-text); box-shadow: inset 0 0 0 1px var(--lumiverse-primary, var(--lumiverse-accent)); }
 .vnm-segment:focus-visible { outline: 2px solid var(--lumiverse-primary, var(--lumiverse-accent)); outline-offset: 1px; }
 .vnm-subhead { margin: 12px 0 2px; color: var(--lumiverse-text-dim); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
 .vnm-status { margin: 8px 0 2px; padding: 6px 8px; border-radius: var(--lumiverse-radius); background: var(--lumiverse-fill); color: var(--lumiverse-text-muted); font-size: 12px; }
 .vnm-disabled { opacity: 0.45; pointer-events: none; }
+@container (max-width: 440px) {
+  /* Four choices in two rows of two. */
+  .vnm-segmented:has(> :nth-child(4)) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @container (max-width: 340px) {
   .vnm-field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
